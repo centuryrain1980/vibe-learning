@@ -16,8 +16,8 @@ import { fileURLToPath } from 'node:url';
 const HERE = path.dirname(fileURLToPath(import.meta.url));
 
 // 页面上的 AI 用哪一档模型：跟用户自己在 Codex 里配的一样，不在这里写死。
-// 留一个环境变量给特殊情况：VIBE_AI_MODEL。
-const MODEL = process.env.VIBE_AI_MODEL || '';
+// 留一个环境变量给特殊情况：VIBE_AI_MODEL（每次调用时读，改了立刻生效）。
+const model = () => process.env.VIBE_AI_MODEL || '';
 
 // 一轮最多等多久（毫秒）。画一张图、写一份资料通常一两分钟；
 // 超过这个时间还没完，就当作它卡住了，页面照样能给出已经写出来的部分。
@@ -28,7 +28,7 @@ const MAX_SAME_TOOL = 12;
 
 // 思考力度：留空 = 沿用学习者自己在 Codex 里配的。
 // 想固定（比如某些模型换档就写坏 JSON）就设 VIBE_AI_EFFORT=high。
-const EFFORT = process.env.VIBE_AI_EFFORT || '';
+const effort = () => process.env.VIBE_AI_EFFORT || '';
 
 // 排查「卡在哪一步」时打开：VIBE_AI_TRACE=1，会打印每个阶段用了多少毫秒。
 const TRACE = process.env.VIBE_AI_TRACE === '1';
@@ -133,6 +133,7 @@ export async function startCodex({ prompt, cwd, tools, readDirs = [], writeDirs 
   const at = () => Date.now() - t0;
   const tr = (...a) => { if (TRACE) console.error('[trace ' + at() + 'ms]', ...a); };
   tr('开始 tools=' + tools + ' cwd=' + cwd);
+  tr('提示词 ' + prompt.length + ' 个字符');
 
   const env = { ...process.env };
   for (const k of SESSION_ENV) delete env[k];
@@ -153,8 +154,9 @@ export async function startCodex({ prompt, cwd, tools, readDirs = [], writeDirs 
   args.push('-c', 'features.shell_tool=false');
   args.push('-c', 'features.plugins=false');
   for (const n of mcpNames) args.push('-c', `mcp_servers.${n}={ command = "", enabled = false }`);
-  // 能上网查
-  if (tools !== 'none') args.push('-c', 'web_search="live"');
+  // 能上网查。VIBE_AI_NO_SEARCH=1 可以关掉：实测等搜索结果要 30 到 60 秒，
+  // 是整个回答里最大的一块；关掉之后模型只能用自己知道的东西回答。
+  if (tools !== 'none' && process.env.VIBE_AI_NO_SEARCH !== '1') args.push('-c', 'web_search="live"');
   // 读写范围
   if (tools === 'none') {
     // 不给任何文件：连项目文件夹都读不到，只让它说话
@@ -166,6 +168,8 @@ export async function startCodex({ prompt, cwd, tools, readDirs = [], writeDirs 
       wide,
     }));
   }
+  const MODEL = model();
+  const EFFORT = effort();
   if (MODEL) args.push('-c', `model=${tomlStr(MODEL)}`);
   if (EFFORT) args.push('-c', `model_reasoning_effort=${tomlStr(EFFORT)}`);
 
@@ -192,6 +196,7 @@ export async function startCodex({ prompt, cwd, tools, readDirs = [], writeDirs 
   let text = '';
   let finalText = ''; // Codex 给的完整回答
   const parts = [];  // 它分几段说的，每一段完整的话都留在这里
+  let lastDelta = 0, maxGap = 0, gapSum = 0, gapN = 0;  // 文字之间的间隔，用来查是不是卡住了
   let stderr = '';
   let settle;
   const done = new Promise((r) => { settle = r; });
@@ -260,7 +265,15 @@ export async function startCodex({ prompt, cwd, tools, readDirs = [], writeDirs 
       if (!d) return;
       if (text.length === 0) tr('第一段文字到了');
       text += d;
-      if (!over) onDelta(d);
+      if (!over) {
+        const now = Date.now();
+        const gap = lastDelta ? now - lastDelta : 0;
+        if (gap > maxGap) maxGap = gap;
+        if (gap > 8000) tr('这段文字等了 ' + (gap/1000).toFixed(1) + ' 秒才到');
+        gapSum += gap; gapN++;
+        lastDelta = now;
+        onDelta(d);
+      }
     } else if (m.method === 'item/started') {
       const it = m.params?.item;
       if (!it || over) return;
@@ -292,6 +305,7 @@ export async function startCodex({ prompt, cwd, tools, readDirs = [], writeDirs 
       // 但丢掉整段更糟；页面最后用的是这一份）。
       const all = parts.length ? parts.join('\n') : text;
       tr('这一轮说完了，全文 ' + all.length + ' 字（' + parts.length + ' 段）');
+      if (gapN) tr('写这段文字用了 ' + ((Date.now() - lastDelta)/1000).toFixed(1) + ' 秒，共 ' + gapN + ' 小段 | 最长的一次停顿 ' + (maxGap/1000).toFixed(1) + ' 秒 | 平均每段隔 ' + (gapSum/gapN).toFixed(0) + ' 毫秒');
       if (TRACE) tr('开头 400 字：' + JSON.stringify(all.slice(0, 400)));
       finish(all ? { text: all, model: MODEL || 'codex' } : { error: 'upstream_error', message: '没有回答', text });
     }
