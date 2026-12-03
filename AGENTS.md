@@ -50,7 +50,11 @@
 | `VIBE_AI_TRACE=1` | 打印每个阶段用了多少毫秒。排查「卡在哪一步」时打开 |
 | `VIBE_AI_WIN_SANDBOX` | Windows 上的沙箱后端，默认 `mxc`（不需要管理员权限）。装了 `elevated` 的话可以填 `elevated` |
 
-Windows 上的两件事：`codex app-server` 是常驻进程，答完不会自己退，得用 `taskkill /PID <pid> /T /F` 结束整棵进程树（光发 SIGTERM 杀不掉）；路径一律写正斜杠（`D:/...`），反斜杠会被 Codex 当成 URI 路径报 `invalid sandbox permission path URI`。
+Windows 上的三件事：
+
+- `codex app-server` 是常驻进程，答完不会自己退，得用 `taskkill /PID <pid> /T /F` 结束整棵进程树（光发 SIGTERM 杀不掉）。
+- 路径一律写正斜杠（`D:/...`），反斜杠会被 Codex 当成 URI 路径报 `invalid sandbox permission path URI`。
+- **别弹黑窗口**：服务是后台起的，本身没有控制台，它拉起的命令行程序（`codex`、`where`、`codex mcp list`、`taskkill`）都会自己开一个控制台窗口，屏幕上就会冒出好几个黑框。所有 spawn/execFile/execFileSync 都要带 `windowsHide: true`（Windows 上相当于「不新建控制台」）。Codex 自己拉起的文件工具管不了，但服务这一侧全关掉后，一次提问就只剩 0 个窗口（实测：改之前 2 个）。
 
 ## 文件
 

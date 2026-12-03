@@ -41,7 +41,7 @@ function codexBin() {
   if (process.env.VIBE_AI_BIN) return process.env.VIBE_AI_BIN;
   try {
     const which = process.platform === 'win32' ? 'where' : 'which';
-    const out = execFileSync(which, ['codex'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] });
+    const out = execFileSync(which, ['codex'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
     const first = String(out).split(/\r?\n/).map((s) => s.trim()).filter(Boolean)[0];
     if (first) return first;
   } catch { /* 下面再找 */ }
@@ -61,7 +61,7 @@ function codexBin() {
 function killCodex(child) {
   if (!child || child.exitCode !== null) return;
   if (process.platform === 'win32') {
-    execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', timeout: 10000 }, () => {});
+    execFile('taskkill', ['/PID', String(child.pid), '/T', '/F'], { stdio: 'ignore', timeout: 10000, windowsHide: true }, () => {});
     return;
   }
   try { child.kill('SIGTERM'); } catch { /* 已经退了 */ }
@@ -94,7 +94,7 @@ function userMcpServers() {
 // 异步跑：这个命令要一两秒，同步的话会卡住事件循环。
 function listMcpServers() {
   return new Promise((res) => {
-    execFile(codexBin(), ['mcp', 'list'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 20000 }, (err, out) => {
+    execFile(codexBin(), ['mcp', 'list'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 20000, windowsHide: true }, (err, out) => {
       if (err) return res([]);
       const names = [];
       for (const line of String(out || '').split(/\r?\n/)) {
@@ -185,11 +185,13 @@ export async function startCodex({ prompt, cwd, tools, readDirs = [], writeDirs 
   }
 
   tr('要起的命令: ' + codexBin() + ' ' + args.join(' '));
-  const child = spawn(codexBin(), args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'] });
+  // windowsHide：别在屏幕上弹黑窗口（这个服务是后台起的，没有控制台，子进程会自己开一个）
+  const child = spawn(codexBin(), args, { cwd, env, stdio: ['pipe', 'pipe', 'pipe'], windowsHide: true });
   tr('进程已起 pid=' + child.pid);
 
   let text = '';
   let finalText = ''; // Codex 给的完整回答
+  const parts = [];  // 它分几段说的，每一段完整的话都留在这里
   let stderr = '';
   let settle;
   const done = new Promise((r) => { settle = r; });
@@ -274,9 +276,11 @@ export async function startCodex({ prompt, cwd, tools, readDirs = [], writeDirs 
       const st = toolStatus(it);
       if (st) { text = ''; onStatus(st); }
     } else if (m.method === 'item/completed') {
-      // Codex 给的完整回答（最后一条 agentMessage 就是它），比一段段攒的更准
+      // Codex 给的完整回答（每条 agentMessage 是一整段话），比一段段攒的更准。
+      // 它可能先说一段、再去查资料、回来又接着说——每一段都要留着，不然会丢掉前面那段。
       if (m.params?.item?.type === 'agentMessage' && typeof m.params.item.text === 'string') {
         finalText = m.params.item.text;
+        parts.push(m.params.item.text);
       }
     } else if (m.method === 'error') {
       tr('收到 error: ' + JSON.stringify(m.params).slice(0, 200));
@@ -284,9 +288,12 @@ export async function startCodex({ prompt, cwd, tools, readDirs = [], writeDirs 
       const msg = String(m.params?.error?.message || '出错了');
       finish({ error: errorCode(msg), message: msg.slice(0, 400), text });
     } else if (m.method === 'turn/completed') {
-      tr('这一轮说完了，全文 ' + (finalText || text).length + ' 字');
-      const out = finalText || text;
-      finish(out ? { text: out, model: MODEL || 'codex' } : { error: 'upstream_error', message: '没有回答', text });
+      // 全篇：它说的每一段接起来。中间查资料前说的话也在里面（那可能是被它自己改掉的草稿，
+      // 但丢掉整段更糟；页面最后用的是这一份）。
+      const all = parts.length ? parts.join('\n') : text;
+      tr('这一轮说完了，全文 ' + all.length + ' 字（' + parts.length + ' 段）');
+      if (TRACE) tr('开头 400 字：' + JSON.stringify(all.slice(0, 400)));
+      finish(all ? { text: all, model: MODEL || 'codex' } : { error: 'upstream_error', message: '没有回答', text });
     }
   });
 
@@ -324,7 +331,7 @@ export async function startCodex({ prompt, cwd, tools, readDirs = [], writeDirs 
     tr('进程退出 code=' + child.exitCode + ' signal=' + child.signalCode);
     if (over) return;
     if (stderr.trim()) console.error(new Date().toISOString(), 'codex：', stderr.trim().slice(-800));
-    const out = finalText || text;
+    const out = parts.length ? parts.join('\n') : (finalText || text);
     finish(out ? { text: out, model: MODEL || 'codex' } : { error: errorCode(stderr), message: stderr.trim().slice(-400), text });
   });
 
