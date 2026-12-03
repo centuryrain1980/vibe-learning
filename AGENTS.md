@@ -11,7 +11,7 @@
 一个在自己电脑上运行的学习小产品。学习者在首页写一句想学的，AI 回答，每个回答配一张 AI 自己画的图（SVG），帮他在脑子里搭起模型；讲的是有先后的事，这张图分几页亮出来，边讲边画：每页出一个变化，讲它的话就画在图里、挨着它（`answer-spec.md`「一步步翻」）。回答里哪段没懂，选中它接着问，问答挂在旁边的备注里，备注还能展开成整页；左边的目录、顶上的地图记着一路是怎么问下来的。想检查自己懂没懂，点白框右上角的图标开一页复述，用自己的话讲，AI 把他讲的模型画出来、和正确的对比、改正；改好的图可以收进首页的「思维模型」。
 
 ```
-浏览器里的页面  ⇄  serve.mjs（本机服务，127.0.0.1:4178）  ⇄  claude -p（学习者自己的 Claude Code 登录和额度）
+浏览器里的页面  ⇄  serve.mjs（本机服务，127.0.0.1:4178）  ⇄  codex（学习者自己的 Codex 登录和额度）
                          │
                   ~/.vibe-learning/<项目>/：topic.json、data/qa/<id>.json、files/
 ```
@@ -19,13 +19,38 @@
 - **装**：`install.sh` 把这个文件夹放到 `~/.claude/skills/vibe-learning/`（它本身就是一个 Claude Code skill，`SKILL.md` 在根目录），没有合适的 Node 就下载一份放进 `~/.vibe-learning/_node/`，再运行 `setup.mjs`：做 Mac 图标、桌面放快捷方式、打开首页。再运行一次 `install.sh` 就是更新。
 - **打开**：点「Vibe Learning」图标，或者 `node serve.mjs`，两者一样：服务没开就在后台开起来，再在浏览器里打开首页 `http://127.0.0.1:4178/`。服务一直开到关机。在 Claude Code 里打 `/vibe-learning` 也行（照 `SKILL.md` 打开图标）。
 - **开新项目**：首页写一句话 → `POST /api/new` 建好 `<项目>/topic.json`（带 `preparing`）→ 页面跳到 `/<项目>/?ask=<原话>`，自己开始回答这句话。同时服务在后台（`prepareTopic`）照 `topic-spec.md` 让 AI 起标题、写底稿、找资料、想几个接着问的问题，写回 `topic.json`；页面发现它变了，不刷新就换上新标题。
-- **提问**：`template.html` 里的 `buildPrompt()` 把材料拼成一条消息：学习者是谁、项目、资料在哪、底稿、`answer-spec.md` 全文、这一页是怎么一路长出来的、这一页最近 5 个问答、是不是在备注卡片里问的、问题本身。发到 `api/ask`，服务用 `runAgent()` 起 `claude -p`（Opus，思考力度 high）。回答是一行一个 JSON（文字块、图块），服务边收边转给页面，页面边收边画，写完存成 `data/qa/<id>.json`。
-- **AI 能碰什么**：能上网查；默认只读得到这个项目的文件夹和 `sources` 里写的路径（数据目录的 `settings.json` 里 `readAnywhere: true` 时整台电脑都读得到）；只能往项目的 `files/` 里写；不能运行命令。见 `serve.mjs` 的 `CLAUDE_TOOLS`。
+- **提问**：`template.html` 里的 `buildPrompt()` 把材料拼成一条消息：学习者是谁、项目、资料在哪、底稿、`answer-spec.md` 全文、这一页是怎么一路长出来的、这一页最近 5 个问答、是不是在备注卡片里问的、问题本身。发到 `api/ask`，服务用 `runAgent()` 起一次 Codex（`codex.mjs`）。回答是一行一个 JSON（文字块、图块），服务边收边转给页面，页面边收边画，写完存成 `data/qa/<id>.json`。
+- **AI 能碰什么**：能上网查；默认只读得到这个项目的文件夹和 `sources` 里写的路径（数据目录的 `settings.json` 里 `readAnywhere: true` 时整台电脑都读得到）；只能往项目的 `files/` 里写；不能运行命令。见 `codex.mjs`。
 - **页面自己更新**：开着的页面每两秒问一次 `api/rev`。`template.html`、`home.html`、`answer-spec.md` 改了就刷新；`topic.json` 变了就重新取项目信息。
 
 ## 换成别的 AI（Codex 等）
 
-只有 `serve.mjs` 的 `startAgent()` 在调 `claude -p`：输入是一段文字（提示词），输出要边写边交出文字（`onDelta`），查资料时报个状态（`onStatus`），最后给出全文。换成别的命令行 AI，改这一个函数，再照 `CLAUDE_TOOLS` 的意思给它同样的权限（能上网、只读项目文件夹、只写 `files/`、不能运行命令）。画图的质量要实际问几个问题看看，回答格式在 `answer-spec.md`。
+只有 `serve.mjs` 的 `startAgent()` 在调本机的 AI：输入是一段文字（提示词），输出要边写边交出文字（`onDelta`），查资料时报个状态（`onStatus`），最后给出全文。换成别的命令行 AI，改这一个函数，再照 `CLAUDE_TOOLS` 的意思给它同样的权限（能上网、只读项目文件夹、只写 `files/`、不能运行命令）。画图的质量要实际问几个问题看看，回答格式在 `answer-spec.md`。
+
+**现在用的就是 Codex**（`codex.mjs`）：走 `codex app-server` 的 JSON-RPC 协议，因为只有它能一段段交出文字（`claude -p` 和 `codex exec --json` 都只在结束时给全文，页面就画不出「边写边画」）。
+
+权限这样配：
+
+- **能上网查**：`web_search="live"`
+- **只读项目文件夹和 sources 里的路径**：权限档里逐条列出这些路径给 `read`，没列出的读不到（`readAnywhere` 为 true 时给一条覆盖全盘的 `read`）
+- **只能往 `files/` 里写**：只有 `files/` 给 `write`，别的路径写不了
+- **不能运行命令**：关掉 shell 工具（`features.shell_tool=false`）、不加载用户的插件、不加载用户自己配的 MCP 服务器。文件读写改用 `files-mcp.mjs`——一个只给「读文件、列文件夹、写文件」三个动作的 MCP 服务器，能碰哪些路径由服务传给它。
+
+`files-mcp.mjs` 的调用要免审批（`default_tools_approval_mode="approve"`），不然每次调用都会卡在「需要审批但没人能批」。
+
+路径怎么把关（`files-mcp.mjs` 里）：项目文件夹由服务用 `VIBE_MCP_PROJECT` 明确传进去，相对路径按它算，不靠进程碰巧在哪儿；挡掉设备路径（`\\?\`、`\\.\`）和网络共享（除非它就在允许的文件夹里）；用 `fs.realpathSync.native()` 归一化（新建文件时找最近存在的祖先再拼回去），挡掉符号链接、目录联接和 8.3 短名；包含关系用 `path.relative()` 判，跨盘符自动挡住。
+
+环境变量：
+
+| 变量 | 作用 |
+|---|---|
+| `VIBE_AI_MODEL` | 指定模型。留空 = 沿用学习者自己在 Codex 里配的（换供应商时写死模型名会报错，所以默认不写死） |
+| `VIBE_AI_EFFORT` | 指定思考力度（比如 `high`）。留空 = 沿用学习者的配置 |
+| `VIBE_AI_TIMEOUT` | 一轮最多等多久（毫秒，默认 10 分钟）。超时就把已经写出来的文字交给页面 |
+| `VIBE_AI_TRACE=1` | 打印每个阶段用了多少毫秒。排查「卡在哪一步」时打开 |
+| `VIBE_AI_WIN_SANDBOX` | Windows 上的沙箱后端，默认 `mxc`（不需要管理员权限）。装了 `elevated` 的话可以填 `elevated` |
+
+Windows 上的两件事：`codex app-server` 是常驻进程，答完不会自己退，得用 `taskkill /PID <pid> /T /F` 结束整棵进程树（光发 SIGTERM 杀不掉）；路径一律写正斜杠（`D:/...`），反斜杠会被 Codex 当成 URI 路径报 `invalid sandbox permission path URI`。
 
 ## 文件
 
@@ -36,6 +61,8 @@
 | `setup.mjs` | 装好以后做的事：检查 Claude Code、做图标、桌面快捷方式、打开首页，最后打印给用户的几句用法 |
 | `serve.mjs` | 本机服务，也是命令行：`node serve.mjs` 打开首页，`node serve.mjs <项目>` 打开某个项目，`stop` 关掉，`run` 前台运行。首页、开新项目（后台开题）、学习页、存取问答、提问都在这里 |
 | `render.mjs` | 现场把 `topic.json` 和回答格式填进 `template.html`；首页的项目列表；检查一个项目的数据格式 |
+| `codex.mjs` | 本机的 AI：起 Codex（`codex app-server`），把它的回答一段段交出来；配它的权限（能上网、只读项目文件夹、只写 `files/`、不能运行命令）。换别的 AI 就改这里 |
+| `files-mcp.mjs` | 给页面上的 AI 用的文件工具：只给读文件、列文件夹、写文件三个动作，路径范围由服务限定。Codex 自带的 shell 能运行命令，所以文件读写走它 |
 | `template.html` | 学习页，所有项目共用，不为某个项目改它。AI 画的 SVG 在这里清理（去掉脚本和外部资源、给 id 加前缀）后放进页面 |
 | `home.html` | 首页：开新项目、学过的项目、收进来的思维模型 |
 | `answer-spec.md` | 回答格式：页面上的 AI 每次都照它答 |

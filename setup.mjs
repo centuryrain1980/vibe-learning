@@ -26,9 +26,11 @@ if (process.platform !== 'darwin') {
   process.exit(1);
 }
 
-// 1. Claude Code
-let claude = '';
-try { claude = execFileSync('/bin/sh', ['-c', 'command -v claude'], { encoding: 'utf8' }).trim(); } catch { /* 没有 */ }
+// 1. 两个命令行工具：Claude Code（装 skill、开页面用）和 Codex（页面上回答问题用）
+const which = (cmd) => {
+  try { return execFileSync('/bin/sh', ['-c', 'command -v ' + cmd], { encoding: 'utf8' }).trim(); } catch { return ''; }
+};
+let claude = which('claude');
 if (!claude) {
   console.error('找不到 Claude Code（claude 命令）。先装好它并登录，再运行一次。');
   process.exit(1);
@@ -37,6 +39,24 @@ try {
   const st = JSON.parse(execFileSync(claude, ['auth', 'status'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 20000 }));
   if (st && st.loggedIn === false) notes.push('Claude Code 还没登录：在终端运行 claude，照提示登录一次，再回来用。');
 } catch { /* 老版本没有这条命令，不管它 */ }
+
+// 页面上回答问题的是 Codex：没装或没登录，学习者一提问就会失败，这里先说清楚
+let codex = which('codex');
+if (!codex) {
+  for (const c of [path.join(os.homedir(), '.npm-global', 'bin', 'codex'), path.join(os.homedir(), '.local', 'bin', 'codex'), '/opt/homebrew/bin/codex', '/usr/local/bin/codex']) {
+    if (!codex) { try { fs.accessSync(c, fs.constants.X_OK); codex = c; } catch { /* 下一个 */ } }
+  }
+}
+if (!codex) {
+  console.error('找不到 Codex（codex 命令）。页面上回答问题靠它，先装好它并登录，再运行一次。');
+  process.exit(1);
+}
+// codex login status 不是登录时退出码是 1（输出是「Not logged in」）
+try {
+  execFileSync(codex, ['login', 'status'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 20000 });
+} catch {
+  notes.push('Codex 还没登录：在终端运行 codex login，登录一次，再回来用。');
+}
 
 // 2. 图标
 fs.mkdirSync(DATA, { recursive: true });
@@ -84,7 +104,7 @@ console.log(`
   3. 想看看自己懂没懂：鼠标移到回答上，点右上角的复述图标，用自己的话讲一遍，AI 会把你讲的画出来，帮你改对。
 
 要知道的
-  · 用的是你自己 Claude Code 的额度。每个回答都用 Opus 认真想，比平时聊天花得多。
+  · 用的是你自己 Codex 的额度。每个回答都要认真想，比平时聊天花得多。
   · 学习记录只存在这台电脑上（${DATA.replace(os.homedir(), '~')}）。
   · AI 只读得到每个学习项目自己的文件夹。想让它讲你电脑上的代码、软件，在 Claude Code 里说「让 Vibe Learning 能读我电脑上的文件」。
   · 更新：在 Claude Code 里说「更新 Vibe Learning」。

@@ -63,17 +63,21 @@ curl -fsSL https://raw.githubusercontent.com/Tasihi89/vibe-learning/main/install
 
 ## 想用 Codex 或别的 AI
 
-现在只支持 Claude Code。整个程序只有一处在调用 Claude：`serve.mjs` 里的 `startAgent()`。想换成 Codex 或别的命令行 AI，把这个仓库交给你的 AI，让它先读 `AGENTS.md` 的「换成别的 AI」，照着改这一个函数就行。
+整个程序只有一处在调用本机的 AI：`serve.mjs` 里的 `startAgent()`。现在用的已经是 Codex（`codex.mjs`），走 `codex app-server` 的协议，因为只有它能一段段交出文字（页面要「边讲边画」）。
+
+换成别的命令行 AI，改 `codex.mjs` 这一个文件就行：输入是一段提示词，输出要能一段段交出文字（`onDelta`）、查资料时给个状态（`onStatus`）、最后给全文。权限照 `AGENTS.md` 的「换成别的 AI」那一节配。
+
+想看细节，先读 `AGENTS.md` 的「换成别的 AI」。
 
 ## 它是怎么运转的
 
 ```
-浏览器里的页面  ⇄  serve.mjs（本机的小服务，127.0.0.1:4178）  ⇄  claude -p（你自己的 Claude Code）
+浏览器里的页面  ⇄  serve.mjs（本机的小服务，127.0.0.1:4178）  ⇄  codex（你自己的 Codex）
                          │
                   ~/.vibe-learning/<项目>/：问答、资料
 ```
 
-页面把问题和这一页的来龙去脉发给本机的小服务，小服务调用你电脑上的 Claude Code，回答边写边传回页面，页面边收边画。回答的格式和画图的规矩在 `answer-spec.md`，设计为什么是现在这样在 `docs/design.md`，改它之前先读 `AGENTS.md`。
+页面把问题和这一页的来龙去脉发给本机的小服务，小服务调用你电脑上的 Codex，回答边写边传回页面，页面边收边画。回答的格式和画图的规矩在 `answer-spec.md`，设计为什么是现在这样在 `docs/design.md`，改它之前先读 `AGENTS.md`。
 
 ## 协议
 

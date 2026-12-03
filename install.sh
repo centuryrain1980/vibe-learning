@@ -4,7 +4,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/Tasihi89/vibe-learning/main/install.sh | bash
 #
 # 做的事：
-#   1. 确认这台 Mac 上装了 Claude Code
+#   1. 确认这台 Mac 上装了 Claude Code（装 skill、开页面用）和 Codex（页面上回答问题用）
 #   2. 把程序放到 ~/.claude/skills/vibe-learning/（它同时是一个 Claude Code skill，打 /vibe-learning 就能用）
 #   3. 找一个 18 版以上的 Node；没有就下载官方的一份，只放在 ~/.vibe-learning/_node/，不动系统
 #   4. 运行 setup.mjs：在「应用程序」里做 Vibe Learning 图标、桌面放一个快捷方式、打开首页
@@ -28,7 +28,7 @@ main() {
 
   [ "$(uname -s)" = "Darwin" ] || fail "Vibe Learning 目前只支持 Mac。"
 
-  # ---------- 1. Claude Code ----------
+  # ---------- 1. Claude Code（装 skill）和 Codex（回答问题）----------
   step "检查 Claude Code"
   CLAUDE="$(command -v claude 2>/dev/null || true)"
   for c in "$HOME/.local/bin/claude" "$HOME/.claude/local/claude" /opt/homebrew/bin/claude /usr/local/bin/claude; do
@@ -38,6 +38,15 @@ main() {
   # 图标会记下现在的 PATH，确保里面有 claude
   export PATH="$(dirname "$CLAUDE"):$PATH"
   echo "  找到了：$CLAUDE"
+
+  step "检查 Codex"
+  CODEX="$(command -v codex 2>/dev/null || true)"
+  for c in "$HOME/.npm-global/bin/codex" "$HOME/.local/bin/codex" /opt/homebrew/bin/codex /usr/local/bin/codex; do
+    if [ -z "$CODEX" ] && [ -x "$c" ]; then CODEX="$c"; fi
+  done
+  [ -n "$CODEX" ] || fail "这台电脑上找不到 Codex。页面上回答问题靠它，先装好它并登录，再运行一次。"
+  export PATH="$(dirname "$CODEX"):$PATH"
+  echo "  找到了：$CODEX"
 
   # ---------- 2. 程序 ----------
   step "下载 Vibe Learning"
