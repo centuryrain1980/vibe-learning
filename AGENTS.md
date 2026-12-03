@@ -74,6 +74,8 @@ Windows 上的三件事：
 | `schema.md` | 数据目录、`topic.json`、`data/qa/` 的格式 |
 | `check.mjs` | `node check.mjs <项目目录>`：查数据格式，再用无头 Chrome 打开学习页，宽屏、中等窗口、大屏、手机各一次，把各项交互都点一遍 |
 | `e2e.mjs` | `node e2e.mjs <服务地址> <一句话> <截图目录>`：用 Chrome 调试协议按真实时间走一遍「首页写一句话 → 跳进新项目 → 等回答写完」，会真的花一次回答的额度 |
+| `windows/launch.cmd`、`windows/stop.cmd` | Windows 上双击就能开/关本机服务，不用先切目录敲命令 |
+| `windows/make-shortcut.ps1` | 在桌面上放上面那两个快捷方式。路径不写死（跟着这个文件夹走），挪了位置重跑一次就行 |
 | `mac/make-app.mjs` | `node mac/make-app.mjs [文件夹]`：做「Vibe Learning.app」，点它等于运行 `node serve.mjs`。应用里记着 node、这个文件夹的位置和做的时候的 PATH；每次打开从登录 shell 里取代理设置交给 claude。名字不要改：改了，用户桌面上的快捷方式会失效 |
 | `mac/icon.svg`、`mac/icon.icns` | 应用的图标。改了 `icon.svg`，用无头 Chrome 截成 1024 的透明 PNG，`sips` 缩成各个尺寸，`iconutil` 生成 `icon.icns`。图里不要自带阴影，系统会加 |
 | `vendor/` | 页面用的开源库（marked、DOMPurify、KaTeX），服务从 `/_vendor/` 发给页面，不从 CDN 取 |
@@ -81,7 +83,7 @@ Windows 上的三件事：
 | `docs/learning-science.md` | 设计背后的研究证据 |
 | `docs/images/` | `README.md` 里的截图 |
 
-服务固定在 `127.0.0.1:4178`（`VIBE_LEARNING_PORT` 可改），数据目录 `~/.vibe-learning/`（`VIBE_LEARNING_HOME` 可改），见 `schema.md`。`serve.mjs`、`render.mjs` 改过以后再运行 `node serve.mjs`，会自动重启服务；`template.html`、`home.html`、`answer-spec.md` 改了不用重启，开着的页面两秒内自己刷新。
+服务固定在 `127.0.0.1:4178`（`VIBE_LEARNING_PORT` 可改），数据目录 `~/.vibe-learning/`（`VIBE_LEARNING_HOME` 可改），见 `schema.md`。Windows 上不想每次敲命令：双击 `windows/launch.cmd`（开）或 `windows/stop.cmd`（关），跑一次 `windows/make-shortcut.ps1` 就能在桌面上放快捷方式。`serve.mjs`、`render.mjs` 改过以后再运行 `node serve.mjs`，会自动重启服务；`template.html`、`home.html`、`answer-spec.md` 改了不用重启，开着的页面两秒内自己刷新。
 
 ## 改东西
 

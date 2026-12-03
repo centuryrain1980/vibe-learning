@@ -36,6 +36,16 @@
 curl -fsSL https://raw.githubusercontent.com/Tasihi89/vibe-learning/main/install.sh | bash
 ```
 
+### Windows
+
+Mac 的安装（应用图标、桌面快捷方式、`install.sh`）在 Windows 上用不了。Windows 上直接用这个文件夹：
+
+1. 装好 Node 18 或更新的版本（[nodejs.org](https://nodejs.org)）和 Codex CLI，并且登录过。
+2. 在这个文件夹里运行一次 `windows\make-shortcut.ps1`（右键 →「使用 PowerShell 运行」）。桌面上会出现「Vibe Learning」和「关闭 Vibe Learning」两个快捷方式。
+3. 以后双击桌面的「Vibe Learning」就打开，浏览器自己弹出首页；双击「关闭 Vibe Learning」关掉服务。学习记录一直存在本机。
+
+也可以在终端里 `node serve.mjs` 打开首页，`node serve.mjs stop` 关掉。
+
 ### 给 Claude 看：帮用户安装时照这个做
 
 1. 在终端运行 `curl -fsSL https://raw.githubusercontent.com/Tasihi89/vibe-learning/main/install.sh | bash`。它会确认装了 Claude Code，把程序放到 `~/.claude/skills/vibe-learning/`（同时是一个 skill，以后用户打 `/vibe-learning` 就能用），没有 18 版以上的 Node 就下载一份只给它用的（放在 `~/.vibe-learning/_node/`），再在「应用程序」里做图标、桌面放快捷方式、打开首页。不需要管理员密码。
@@ -44,7 +54,7 @@ curl -fsSL https://raw.githubusercontent.com/Tasihi89/vibe-learning/main/install
 
 ## 怎么用
 
-- **打开**：点桌面上的「Vibe Learning」（「应用程序」里也有，可以拖到程序坞），或者在 Claude Code 里打 `/vibe-learning`。
+- **打开**：点桌面上的「Vibe Learning」（「应用程序」里也有，可以拖到程序坞），或者在 Claude Code 里打 `/vibe-learning`。Windows 上双击桌面的「Vibe Learning」快捷方式。
 - **学**：在首页写一句想学的东西，按回车。有先后的事，图会分几页，点「下一步」往下翻。
 - **追问**：哪一段没看懂，用鼠标选中它，点「问 Claude」。
 - **复述**：鼠标移到回答上，点右上角的复述图标，用自己的话讲一遍。
@@ -54,7 +64,7 @@ curl -fsSL https://raw.githubusercontent.com/Tasihi89/vibe-learning/main/install
 - **花的是你 Claude Code 的额度**。每个回答都用 Opus 认真想，一个回答一般要一两分钟，比平时聊天花得多。
 - **学习记录**存在 `~/.vibe-learning/`，只在你的电脑上。
 - **AI 能碰什么**：能上网查资料；只读得到每个学习项目自己的文件夹；只能往项目的 `files/` 里存东西；不能运行命令。想让它讲你电脑上的代码、软件，在 Claude Code 里说「让 Vibe Learning 能读我电脑上的文件」（会先跟你说清楚风险）。
-- 目前只支持 Mac，页面和回答都是中文。
+- 页面和回答都是中文。Mac 上有应用图标，Windows 上用桌面的快捷方式。
 
 ## 更新和卸载
 

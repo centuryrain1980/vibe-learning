@@ -93,6 +93,8 @@ Vibe Learning 的页面和回答为什么是现在这样。多数是在真实使
 
 Windows 上别弹黑窗口：服务是后台起的，本身没有控制台，它拉起的命令行程序都会自己开一个控制台窗口。所有 spawn/execFile/execFileSync 都带 `windowsHide: true`，一次提问就只剩 0 个窗口（改之前是 2 个）。
 
+Windows 上也不想让人每次敲命令和切目录：仓库里放 `windows/launch.cmd`（双击就开首页）和 `windows/stop.cmd`（双击就关服务），`windows/make-shortcut.ps1` 在桌面上放这两个快捷方式。快捷方式不写死路径，跟着这个文件夹走，挪了位置重跑一次就行。
+
 页面用的开源库（marked、DOMPurify、KaTeX）放在 `vendor/`，从本机服务取，不从 CDN 取：网络连不上 CDN 时页面照样能用。
 
 ## 课程（公开版不带工具）
