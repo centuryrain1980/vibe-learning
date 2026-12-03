@@ -4,7 +4,7 @@
 #   curl -fsSL https://raw.githubusercontent.com/Tasihi89/vibe-learning/main/install.sh | bash
 #
 # 做的事：
-#   1. 确认这台 Mac 上装了 Claude Code（装 skill、开页面用）和 Codex（页面上回答问题用）
+#   1. 确认这台 Mac 上装了 Codex（页面上回答问题用）。Claude Code 装了的话还能打 /vibe-learning，没有也能用
 #   2. 把程序放到 ~/.claude/skills/vibe-learning/（它同时是一个 Claude Code skill，打 /vibe-learning 就能用）
 #   3. 找一个 18 版以上的 Node；没有就下载官方的一份，只放在 ~/.vibe-learning/_node/，不动系统
 #   4. 运行 setup.mjs：在「应用程序」里做 Vibe Learning 图标、桌面放一个快捷方式、打开首页
@@ -28,25 +28,29 @@ main() {
 
   [ "$(uname -s)" = "Darwin" ] || fail "Vibe Learning 目前只支持 Mac。"
 
-  # ---------- 1. Claude Code（装 skill）和 Codex（回答问题）----------
-  step "检查 Claude Code"
-  CLAUDE="$(command -v claude 2>/dev/null || true)"
-  for c in "$HOME/.local/bin/claude" "$HOME/.claude/local/claude" /opt/homebrew/bin/claude /usr/local/bin/claude; do
-    if [ -z "$CLAUDE" ] && [ -x "$c" ]; then CLAUDE="$c"; fi
-  done
-  [ -n "$CLAUDE" ] || fail "这台电脑上找不到 Claude Code。先装好它并登录（https://claude.com/claude-code），再运行一次。"
-  # 图标会记下现在的 PATH，确保里面有 claude
-  export PATH="$(dirname "$CLAUDE"):$PATH"
-  echo "  找到了：$CLAUDE"
-
+  # ---------- 1. Codex（页面上回答问题靠它）----------
   step "检查 Codex"
   CODEX="$(command -v codex 2>/dev/null || true)"
   for c in "$HOME/.npm-global/bin/codex" "$HOME/.local/bin/codex" /opt/homebrew/bin/codex /usr/local/bin/codex; do
     if [ -z "$CODEX" ] && [ -x "$c" ]; then CODEX="$c"; fi
   done
-  [ -n "$CODEX" ] || fail "这台电脑上找不到 Codex。页面上回答问题靠它，先装好它并登录，再运行一次。"
+  [ -n "$CODEX" ] || fail "这台电脑上找不到 Codex。页面上回答问题靠它，先装好它并登录（https://developers.openai.com/codex/cli/），再运行一次。"
+  # 图标会记下现在的 PATH，确保里面有 codex
   export PATH="$(dirname "$CODEX"):$PATH"
   echo "  找到了：$CODEX"
+
+  # Claude Code 是可选的：装了这个程序同时也是一个 Claude Code skill，能打 /vibe-learning
+  step "检查 Claude Code（可选）"
+  CLAUDE="$(command -v claude 2>/dev/null || true)"
+  for c in "$HOME/.local/bin/claude" "$HOME/.claude/local/claude" /opt/homebrew/bin/claude /usr/local/bin/claude; do
+    if [ -z "$CLAUDE" ] && [ -x "$c" ]; then CLAUDE="$c"; fi
+  done
+  if [ -n "$CLAUDE" ]; then
+    export PATH="$(dirname "$CLAUDE"):$PATH"
+    echo "  找到了：$CLAUDE（以后还能打 /vibe-learning）"
+  else
+    echo "  没装。没关系，浏览器里照样能用，只是少了 /vibe-learning 这个命令。"
+  fi
 
   # ---------- 2. 程序 ----------
   step "下载 Vibe Learning"

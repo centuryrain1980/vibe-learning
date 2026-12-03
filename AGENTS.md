@@ -61,8 +61,8 @@ Windows 上的三件事：
 | 文件 | 用途 |
 |---|---|
 | `SKILL.md` | Claude Code 的 skill：打开、我想学 X、更新、能读整台电脑、出问题、卸载 |
-| `install.sh` | 安装和更新（Mac）：下载到 `~/.claude/skills/vibe-learning/`、找或下载 Node、运行 `setup.mjs` |
-| `setup.mjs` | 装好以后做的事：检查 Claude Code、做图标、桌面快捷方式、打开首页，最后打印给用户的几句用法 |
+| `install.sh` | 安装和更新（Mac）：下载到 `~/.claude/skills/vibe-learning/`、找或下载 Node、运行 `setup.mjs`。Codex 是必需的，Claude Code 有就行 |
+| `setup.mjs` | 装好以后做的事：检查 Codex（必需）和 Claude Code（可选）、做图标、桌面快捷方式、打开首页，最后打印给用户的几句用法 |
 | `serve.mjs` | 本机服务，也是命令行：`node serve.mjs` 打开首页，`node serve.mjs <项目>` 打开某个项目，`stop` 关掉，`run` 前台运行。首页、开新项目（后台开题）、学习页、存取问答、提问都在这里 |
 | `render.mjs` | 现场把 `topic.json` 和回答格式填进 `template.html`；首页的项目列表；检查一个项目的数据格式 |
 | `codex.mjs` | 本机的 AI：起 Codex（`codex app-server`），把它的回答一段段交出来；配它的权限（能上网、只读项目文件夹、只写 `files/`、不能运行命令）。换别的 AI 就改这里 |

@@ -1,6 +1,6 @@
 #!/usr/bin/env node
 // 装好以后做的事：install.sh 最后运行它。图标坏了、程序挪了地方，也可以单独运行：node setup.mjs
-//   1. 确认 Claude Code 在、登录了
+//   1. 确认 Codex 在、登录了（页面上回答问题靠它）；Claude Code 有的话还能打 /vibe-learning
 //   2. 在「应用程序」里做「Vibe Learning」图标（mac/make-app.mjs）
 //   3. 桌面上放一个指向它的快捷方式
 //   4. 打开它：服务在后台开起来，浏览器打开首页
@@ -26,19 +26,10 @@ if (process.platform !== 'darwin') {
   process.exit(1);
 }
 
-// 1. 两个命令行工具：Claude Code（装 skill、开页面用）和 Codex（页面上回答问题用）
+// 1. 两个命令行工具：Codex（页面上回答问题用）是必需的，Claude Code（打 /vibe-learning）有就行
 const which = (cmd) => {
   try { return execFileSync('/bin/sh', ['-c', 'command -v ' + cmd], { encoding: 'utf8' }).trim(); } catch { return ''; }
 };
-let claude = which('claude');
-if (!claude) {
-  console.error('找不到 Claude Code（claude 命令）。先装好它并登录，再运行一次。');
-  process.exit(1);
-}
-try {
-  const st = JSON.parse(execFileSync(claude, ['auth', 'status'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 20000 }));
-  if (st && st.loggedIn === false) notes.push('Claude Code 还没登录：在终端运行 claude，照提示登录一次，再回来用。');
-} catch { /* 老版本没有这条命令，不管它 */ }
 
 // 页面上回答问题的是 Codex：没装或没登录，学习者一提问就会失败，这里先说清楚
 let codex = which('codex');
@@ -56,6 +47,17 @@ try {
   execFileSync(codex, ['login', 'status'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 20000 });
 } catch {
   notes.push('Codex 还没登录：在终端运行 codex login，登录一次，再回来用。');
+}
+
+// Claude Code 有就能打 /vibe-learning，没有也不影响用
+let claude = which('claude');
+if (!claude) {
+  notes.push('没装 Claude Code：浏览器里照样能用，只是少了 /vibe-learning 这个命令。');
+} else {
+  try {
+    const st = JSON.parse(execFileSync(claude, ['auth', 'status'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], timeout: 20000 }));
+    if (st && st.loggedIn === false) notes.push('Claude Code 还没登录：在终端运行 claude，照提示登录一次，再回来用。');
+  } catch { /* 老版本没有这条命令，不管它 */ }
 }
 
 // 2. 图标
@@ -96,18 +98,18 @@ console.log(`
 
 以后怎么打开
   · 点桌面上的「${NAME}」（「应用程序」里也有，可以拖到程序坞）
-  · 或者在 Claude Code 里打 /vibe-learning
+${claude ? '  · 或者在 Claude Code 里打 /vibe-learning' : ''}
 
 怎么用
   1. 在首页写一句想学的东西，按回车。AI 一边讲一边画图；有先后的事，图会分几页，点「下一步」往下翻。
-  2. 哪一段没看懂，用鼠标选中它，点「问 Claude」，问答会挂在旁边。
+  2. 哪一段没看懂，用鼠标选中它，点「问 AI」，问答会挂在旁边。
   3. 想看看自己懂没懂：鼠标移到回答上，点右上角的复述图标，用自己的话讲一遍，AI 会把你讲的画出来，帮你改对。
 
 要知道的
   · 用的是你自己 Codex 的额度。每个回答都要认真想，比平时聊天花得多。
   · 学习记录只存在这台电脑上（${DATA.replace(os.homedir(), '~')}）。
-  · AI 只读得到每个学习项目自己的文件夹。想让它讲你电脑上的代码、软件，在 Claude Code 里说「让 Vibe Learning 能读我电脑上的文件」。
-  · 更新：在 Claude Code 里说「更新 Vibe Learning」。
+  · AI 只读得到每个学习项目自己的文件夹。想让它讲你电脑上的代码、软件，在数据目录的 settings.json 里写 {"readAnywhere": true}。
+  · 更新：${claude ? '在 Claude Code 里说「更新 Vibe Learning」。' : '再运行一次安装命令。'}
 ${notes.length ? '\n还要注意\n' + notes.map((n) => '  · ' + n).join('\n') + '\n' : ''}`);
 
 function writable(dir) {
