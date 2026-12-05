@@ -64,6 +64,8 @@ const fixture = {
     { t: 'view', kind: 'steps', title: '一张图分几页亮', alt: '三页', steps: [{ md: '第一页只有底子' }, { md: '第二页多出一个框，外面亮一圈' }, { md: '第三页再多一个框，亮的那圈没了' }], svg: '<svg viewBox="0 0 720 120"><rect x="20" y="20" width="200" height="80" rx="10" style="fill:var(--accent-soft)"/><g data-step="2"><rect x="260" y="20" width="200" height="80" rx="10" style="fill:var(--sheet);stroke:var(--ink-3)"/></g><rect data-step="2-2" x="255" y="15" width="210" height="90" rx="12" style="fill:none;stroke:var(--marker);stroke-width:4"/><g data-step="3"><rect x="500" y="20" width="200" height="80" rx="10" style="fill:var(--marker)"/></g></svg>' },
     // 边讲边画：每页的话画在图里（data-say），上面不放说明；翻过去以后变淡
     { t: 'view', kind: 'steps', title: '边讲边画', alt: '三页，话在图里', steps: [{ say: '第一页的话' }, { say: '第二页的话' }, { say: '第三页的话' }], svg: '<svg viewBox="0 0 600 120"><g data-say="1"><text x="20" y="30">第一页的话</text></g><g data-step="2"><rect x="300" y="40" width="120" height="30" rx="6" style="fill:var(--accent-soft)"/></g><g data-say="2"><text x="20" y="60">第二页的话</text></g><g data-say="3"><text x="20" y="90">第三页的话</text></g></svg>' },
+    // AI 把每页的话都画在了同一处：翻过去的那句要藏起来，不能和这一页的叠在一起
+    { t: 'view', kind: 'steps', title: '话画在同一处', alt: '两页，叠在一起', steps: [{ say: '叠在一起第一页' }, { say: '叠在一起第二页' }], svg: '<svg viewBox="0 0 600 80"><g data-say="1"><text x="20" y="40">叠在一起第一页</text></g><g data-say="2"><text x="20" y="40">叠在一起第二页</text></g></svg>' },
     { t: 'img', items: [{ src: 'media/样例.jpg', caption: '一张截图的说明，长一点看看换行' }, { src: 'media/样例二.jpg', caption: '第二张' }] },
     { t: 'fold', kind: 'quiz', title: 'Q1　一道自测题，题目比较长，看看折起来的时候怎么换行', md: '答案。' },
   ],
@@ -232,6 +234,19 @@ const runner = `<script>
       const cst = cardSays();
       if (!cst) out.push({ where: '边讲边画', kind: '侧栏卡片里的一步步的图没画出来', detail: '' });
       else cst.querySelector('[data-stgo="1"]').click();
+    },
+    () => {
+      // 两页的话画在同一处：翻到第 2 页，第 1 页那句要藏起来，不能和第 2 页的叠在一起
+      const st = [...document.querySelectorAll('#stream .st')].find((s) => (s.querySelector('.st-pic')?.textContent || '').includes('叠在一起'));
+      if (!st) { out.push({ where: '话画在同一处', kind: '没画出来', detail: '' }); return; }
+      st.querySelector('[data-stmove="1"]').click();
+      const vis = [...st.querySelectorAll('.st-pic [data-say]')].filter((el) => getComputedStyle(el).visibility !== 'hidden');
+      for (let a = 0; a < vis.length; a++) for (let b = a + 1; b < vis.length; b++) {
+        const A = vis[a].getBoundingClientRect(), B = vis[b].getBoundingClientRect();
+        const ox = Math.min(A.right, B.right) - Math.max(A.left, B.left);
+        const oy = Math.min(A.bottom, B.bottom) - Math.max(A.top, B.top);
+        if (ox > 2 && oy > 2) out.push({ where: '话画在同一处', kind: '第 ' + vis[a].getAttribute('data-say') + ' 页和第 ' + vis[b].getAttribute('data-say') + ' 页的话叠在一起', detail: '重叠 ' + Math.round(ox) + '×' + Math.round(oy) + ' 像素' });
+      }
     },
     () => {
       // 一步步的图：「下一步」翻到第二张，「上一步」在第一张时藏着

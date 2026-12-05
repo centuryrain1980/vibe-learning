@@ -518,6 +518,8 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
 .st.says .st-bar { grid-area: 2 / 1; }
 .st-pic [data-say] { transition: opacity .35s; }
 .st-pic .st-said { opacity: .5; }
+/* 两页的话画在同一块地方时，前面那句藏起来：叠在一起看不清 */
+.st-pic .st-gone { opacity: 0; visibility: hidden; transition: none; }
 /* 顶栏：预习、学、复习，和视频 */
 .parts-nav { display: flex; gap: 2px; padding: 2px; border: 1px solid var(--rule); border-radius: 9px; background: var(--paper); }
 .parts-nav button { border: 0; background: none; padding: 4px 12px; border-radius: 7px; font-size: 13.5px; color: var(--ink-2); cursor: pointer; }
@@ -1983,6 +1985,21 @@ small { display: block; font-size: 12.5px; color: var(--ink-3); line-height: 1.5
       el.classList.toggle('st-off', k + 1 < n);
       el.classList.toggle('st-said', k + 1 > n);
     });
+    // AI 把几页的话画在了同一块地方时，翻过去的话只是变淡、还留在原地，会和这一页的话叠在一起看不清：
+    // 和后面那句重叠的旧话就藏起来，只留后面的
+    const said = [...st.querySelectorAll('.st-pic [data-say]')]
+      .filter((el) => !el.classList.contains('st-off'))
+      .sort((x, y) => (+x.getAttribute('data-say') || 0) - (+y.getAttribute('data-say') || 0));
+    said.forEach((el) => el.classList.remove('st-gone'));
+    for (let i = said.length - 1; i > 0; i--) {
+      const b = said[i].getBoundingClientRect();
+      for (let j = 0; j < i; j++) {
+        const a = said[j];
+        if (a.classList.contains('st-gone')) continue;
+        const r = a.getBoundingClientRect();
+        if (Math.min(r.right, b.right) - Math.max(r.left, b.left) > 2 && Math.min(r.bottom, b.bottom) - Math.max(r.top, b.top) > 2) a.classList.add('st-gone');
+      }
+    }
     if (st.dataset.key) S.stepAt[st.dataset.key] = k;
     if (!quiet) layoutRail();
   }
