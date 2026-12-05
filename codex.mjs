@@ -36,15 +36,36 @@ const TRACE = process.env.VIBE_AI_TRACE === '1';
 // 从 Codex 里启动服务时，这些环境变量会让它以为自己是嵌套会话
 const SESSION_ENV = ['CODEX_SANDBOX', 'CODEX_SANDBOX_NETWORK_DISABLED', 'CODEX_INTERNAL_ORIGINATOR_OVERRIDE'];
 
-// Codex 的可执行文件：先找 PATH 上的 codex，再找常见的装法
+// 找 codex 这个程序。
+// Windows 上 Codex 桌面版（商店应用）装在 WindowsApps 里，目录名带版本号，
+// 而且只有「它自己启动的程序」才在 PATH 上带着这个目录。Vibe Learning 的服务不是它启动的，
+// PATH 里常常没有 codex，where codex 找不到（页面就报「这台电脑上找不到 codex 命令」）。
+// 所以再按装好的应用找它的 codex：问系统要安装目录，升级后自动跟着换，不用改配置。
+let codexBinCache = '';
+function windowsCodexExe() {
+  try {
+    const ps = 'Get-AppxPackage -Name OpenAI.Codex | Select-Object -First 1 -ExpandProperty InstallLocation';
+    const dir = execFileSync('powershell.exe', ['-NoProfile', '-NonInteractive', '-Command', ps],
+      { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true, timeout: 20000 }).trim();
+    if (!dir) return '';
+    const exe = path.join(dir, 'app', 'resources', 'codex.exe');
+    return fs.existsSync(exe) ? exe : '';
+  } catch { return ''; }
+}
 function codexBin() {
   if (process.env.VIBE_AI_BIN) return process.env.VIBE_AI_BIN;
   try {
     const which = process.platform === 'win32' ? 'where' : 'which';
     const out = execFileSync(which, ['codex'], { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'], windowsHide: true });
     const first = String(out).split(/\r?\n/).map((s) => s.trim()).filter(Boolean)[0];
-    if (first) return first;
+    // 找到了也要确认它还在：PATH 里可能留着升级前的旧路径，那目录已经被删了
+    if (first) { try { if (fs.existsSync(first)) return first; } catch { /* 继续找 */ } }
   } catch { /* 下面再找 */ }
+  if (codexBinCache) { try { if (fs.existsSync(codexBinCache)) return codexBinCache; } catch { /* 重新找 */ } }
+  if (process.platform === 'win32') {
+    const exe = windowsCodexExe();
+    if (exe) { codexBinCache = exe; return exe; }
+  }
   const home = process.env.HOME || process.env.USERPROFILE || '';
   const cands = [
     path.join(home, '.npm-global', 'bin', 'codex'),

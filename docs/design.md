@@ -100,6 +100,8 @@ Vibe Learning 的页面和回答为什么是现在这样。多数是在真实使
 
 Windows 上别弹黑窗口：服务是后台起的，本身没有控制台，它拉起的命令行程序都会自己开一个控制台窗口。所有 spawn/execFile/execFileSync 都带 `windowsHide: true`，一次提问就只剩 0 个窗口（改之前是 2 个）。
 
+Windows 上找 codex 不光看 PATH：Codex 桌面版（商店应用）装在 WindowsApps 里，目录名带版本号，而且只有它自己启动的程序才在 PATH 上带着这个目录。Vibe Learning 的服务是从快捷方式或普通终端起的，PATH 里常常没有 codex，一提问就报「这台电脑上找不到 codex 命令」。所以 `codex.mjs` 里的 `codexBin()` 除了 `where codex`，还问系统要 Codex 桌面版的安装目录（`Get-AppxPackage`），升级后自动跟着换；PATH 上找到的那个也要确认它还在（PATH 里可能留着升级前的旧路径，那目录已经被删了）。
+
 Windows 上也不想让人每次敲命令和切目录：仓库里放 `windows/launch.cmd`（双击就开首页）和 `windows/stop.cmd`（双击就关服务），`windows/make-shortcut.ps1` 在桌面上放这两个快捷方式。快捷方式不写死路径，跟着这个文件夹走，挪了位置重跑一次就行。
 
 页面用的开源库（marked、DOMPurify、KaTeX）放在 `vendor/`，从本机服务取，不从 CDN 取：网络连不上 CDN 时页面照样能用。
